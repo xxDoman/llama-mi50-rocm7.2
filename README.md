@@ -22,7 +22,7 @@ compiled for `gfx906` only — for gfx11/gfx12 you need a binary built for that 
 | Image tag | `xxdoman/llama-mi50-rocm7.2:v6`, alias `:latest` (14 GB) |
 | Upstream | llama.cpp **b13075**, commit `c0bdc41`, `1.1.1-dev`, libggml 1.2.0 |
 | Published | 2026-12-08 |
-| Built with | `-DGGML_HIP=ON -DAMDGPU_TARGETS=gfx906 -DBUILD_SHARED_LIBS=ON -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON -DLLAMA_CURL=OFF -DLLAMA_BUILD_NUMBER=13075 -DLLAMA_BUILD_COMMIT=c0bdc41`, no local patches, built inside `rocm/dev-ubuntu-24.04:7.2.1` so the ABI matches the base image |
+| Built with | `-DGGML_HIP=ON -DAMDGPU_TARGETS=gfx906 -DBUILD_SHARED_LIBS=ON -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON -DLLAMA_CURL=OFF`, no local patches, compiled inside `rocm/dev-ubuntu-24.04:7.2.1` so the ABI matches the base image. The binary reports `1.1.1-dev (build 1, commit c0bdc41)` — the build counter is 1 because the source is a shallow clone of the `b13075` tag |
 | Base | `rocm/dev-ubuntu-24.04:7.2.1` |
 | Architectures | 186 model architectures |
 
