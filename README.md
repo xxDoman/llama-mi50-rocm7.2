@@ -4,7 +4,7 @@ Prebuilt, self-contained Docker image of [llama.cpp](https://github.com/ggml-org
 gfx906 cards, published as [`xxdoman/llama-mi50-rocm7.2`](https://hub.docker.com/r/xxdoman/llama-mi50-rocm7.2):
 
 ```
-docker pull xxdoman/llama-mi50-rocm7.2:v5
+docker pull xxdoman/llama-mi50-rocm7.2:v6
 ```
 
 One image = `llama-server` + `llama-cli` + `llama-bench` on ROCm 7.2.1 with a **rocBLAS built for
@@ -15,16 +15,16 @@ compiled for `gfx906` only — for gfx11/gfx12 you need a binary built for that 
 
 ---
 
-## The current release: `v5` (llama.cpp b12128)
+## The current release: `v6` (llama.cpp b13075)
 
 | | |
 | --- | --- |
-| Image tag | `xxdoman/llama-mi50-rocm7.2:v5`, alias `:latest` (14 GB) |
-| Upstream | llama.cpp **b12128**, commit `a01dff9`, `0.9.0-dev`, libggml 0.29.0 |
-| Published | 2026-11-05 |
-| Built with | `-DGGML_HIP=ON -DAMDGPU_TARGETS=gfx906 -DBUILD_SHARED_LIBS=ON -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON -DLLAMA_CURL=OFF`, no local patches |
+| Image tag | `xxdoman/llama-mi50-rocm7.2:v6`, alias `:latest` (14 GB) |
+| Upstream | llama.cpp **b13075**, commit `c0bdc41`, `1.1.1-dev`, libggml 1.2.0 |
+| Published | 2026-12-08 |
+| Built with | `-DGGML_HIP=ON -DAMDGPU_TARGETS=gfx906 -DBUILD_SHARED_LIBS=ON -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON -DLLAMA_CURL=OFF -DLLAMA_BUILD_NUMBER=13075 -DLLAMA_BUILD_COMMIT=c0bdc41`, no local patches, built inside `rocm/dev-ubuntu-24.04:7.2.1` so the ABI matches the base image |
 | Base | `rocm/dev-ubuntu-24.04:7.2.1` |
-| Architectures | 171 model architectures |
+| Architectures | 186 model architectures |
 
 **What `v5` changed over `v4` (b11857):** the CPU backend is no longer one binary. It ships 14
 `libggml-cpu-<arch>.so` variants — `x64, sse42, sandybridge, ivybridge, piledriver, haswell,
@@ -33,6 +33,8 @@ loader picks the best one for the host at start-up. Up to `v4` there was a singl
 for x86-64-v3, which ggml refuses to register on anything older than Haswell
 (`make_cpu_buft_list: no CPU backend found`). New architectures in `v5` include **`lfm3`**,
 **`deepseek41`** and **`deepseek4`**.
+
+**What `v6` changed over `v5` (b12128):** new upstream engine, `1.1.1-dev`. The reason to move is **Qwen4-35B-A3B** (`qwen4exp`): the QSA cache/indexer kernels and the KV-FP8 format land in this release, so the whole Qwen4 family runs here now — 186 architectures in `llama-arch.cpp` instead of 171. In-model **MTP speculation** (`--spec-type draft-mtp`) works straight from the stock binary, no patches and no separate head file, and it is the single biggest win we measured: on Qwen4-35B-A3B Q4_K_M (22.3 GB, fully offloaded, KV `q8_0`, ctx 16384) generation goes from **44.8 to 62.4 tok/s** (+39%) at `--spec-draft-n-max 2`, draft acceptance 0.667. Against our own previous b1579b02 build the same model gained +5% generation and +12% prefill. The 14 `libggml-cpu-<arch>.so` variants stay — the pre-Haswell fix from `v5` is not dropped.
 
 **Why the image exists at all:** AMD stopped shipping gfx906 kernels in rocBLAS with ROCm 6.5. On
 these cards the stock packages give you either a crash or a software fallback. This image carries
@@ -45,7 +47,8 @@ makes GEMM — and therefore the whole thing — usable on an MI50.
 
 | Tag | Engine |
 | --- | --- |
-| `v5` / `latest` | llama.cpp **b12128** (`0.9.0-dev`, 05.11.2026), 171 architectures, 14 CPU variants, libggml 0.29.0 |
+| `v6` / `latest` | llama.cpp **b13075** (`1.1.1-dev`, 08.12.2026), 186 architectures, Qwen4-35B-A3B, QSA + KV-FP8 kernels, in-model MTP (`draft-mtp`), 14 CPU variants |
+| `v5` | llama.cpp **b12128** (`0.9.0-dev`, 05.11.2026), 171 architectures, 14 CPU variants, libggml 0.29.0 |
 | `v4` | llama.cpp **b11857** (24.10.2026), 163 architectures, MoE expert cache, native speculative decoding, **single** CPU variant |
 | `v4-web` | the `v4` engine plus a browser configurator on `:8090` (scans `/models`, verdict per file, start/stop, live log, per-card power cap) |
 | `v3` | llama.cpp `0.6.0-dev` (mainline `48e9857`, 13.10.2026), MoE expert cache and native MTP as stock upstream |
@@ -60,6 +63,8 @@ makes GEMM — and therefore the whole thing — usable on an MI50.
 
 | Model | Quant | Prompt processing | Generation | Tag |
 | --- | --- | ---: | ---: | --- |
+| Qwen4-35B-A3B | Q4_K_M (22.3 GB) | ~1000 tok/s (pp3000) | 44.8 tok/s (tg128) | `v6` |
+| Qwen4-35B-A3B + `draft-mtp n-max 2` | Q4_K_M (22.3 GB) | ~985 tok/s | **62.4 tok/s**, acceptance 0.667 | `v6` |
 | LFM3-Omni-2B | Q4_K_M | 2068 tok/s (pp128) | 163.3 tok/s (tg32) | `v5` |
 | Bielik-11B-v3 | Q6_K (8.5 GB) | 390 tok/s (pp128) | 48.1 tok/s (tg32) | `v5` |
 | Flint 40B-A2.5B | UD-Q4_K_XL (25 GB) | — | ~52 tok/s | `v4` |
@@ -85,7 +90,7 @@ docker run -d --name dsv4 \
   --device=/dev/kfd --device=/dev/dri --group-add video \
   -v /home/models/gguf:/models:ro \
   -p 8080:8080 \
-  xxdoman/llama-mi50-rocm7.2:v5 \
+  xxdoman/llama-mi50-rocm7.2:v6 \
   -m /models/DeepSeek-V4-Flash-0731-UD-IQ2_XXS-00001-of-00003.gguf \
   -ngl 99 -cmoe -c 131072 -ub 128 -b 256 --flash-attn on --host 0.0.0.0 --port 8080
 ```
@@ -124,7 +129,7 @@ docker run -d --name llmi50 \
   -v /dev/dri:/dev/dri \
   -v /home/models/gguf:/models:ro \
   -p 8080:8080 \
-  xxdoman/llama-mi50-rocm7.2:v5 \
+  xxdoman/llama-mi50-rocm7.2:v6 \
   -m /models/your-model.gguf \
   -ngl 99 -t 12 --host 0.0.0.0 --port 8080
 ```
@@ -135,7 +140,7 @@ To run a different binary, override the entrypoint:
 ```bash
 docker run --rm --device=/dev/kfd --device=/dev/dri --group-add video \
   -v /home/models/gguf:/models:ro \
-  --entrypoint /app/llama-bench xxdoman/llama-mi50-rocm7.2:v5 \
+  --entrypoint /app/llama-bench xxdoman/llama-mi50-rocm7.2:v6 \
   -m /models/your-model.gguf -p 128 -n 32 -r 2 -ngl 99
 ```
 
@@ -148,9 +153,10 @@ docker run --rm --device=/dev/kfd --device=/dev/dri --group-add video \
 - `--moe-cache-mib N` — device cache for the experts of the CPU-resident layers, so the second and
   later passes over the same experts skip the host→device copy. Off by default.
 - `--flash-attn on|off` — Flash Attention; on by default in the entrypoint's CMD.
-- `--spec-type draft-mtp -md <head>.gguf` (and `draft-dflash`, `draft-dspark`, `draft-simple`,
-  `ngram-*`) — native speculative decoding. Measure it: on small active-parameter MoEs a deep draft
-  can cost more than it earns.
+- `--spec-type draft-mtp --spec-draft-n-max 2` — in-model MTP (the nextn head inside the GGUF, no `-md`
+  file needed). Two draft tokens beat three on Qwen4-35B-A3B: 62.4 vs 51.4 tok/s. Other types:
+  `draft-dflash`, `draft-dspark`, `draft-simple`, `ngram-simple`. Measure them — `ngram` pays off only
+  on text full of repeats (code, quoted context) and does nothing on prose.
 - Power cap by hand: `echo 80000000 | sudo tee /sys/class/drm/card*/device/hwmon/hwmon*/power1_cap`.
   An MI50 idles at ~23 W and will sit under 80 W only if you cap it — the default cap is 225 W.
 
@@ -187,7 +193,7 @@ OpenAI-compatible (`/v1/chat/completions`, `/v1/models`, `/v1/embeddings`) plus 
 ## Known limits
 
 - The HIP backend is `gfx906`-only. A wave32 card (gfx10/gfx11/gfx12) is not covered by this image.
-- Not every architecture is in mainline llama.cpp: `sensenova_loop` is **not** in `b12128` and fails
+- Not every architecture is in mainline llama.cpp: `sensenova_loop` is **not** in `b13075` either and fails
   with `unknown model architecture`. Check `llama-arch.cpp` in the release you need before pulling a
   model that only exists as a brand-new architecture.
 - ROCm's own gfx906 support ended; everything here relies on the rocBLAS built into the image. Do not
